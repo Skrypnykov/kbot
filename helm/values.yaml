@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: ghcr.io/skrypnykov/kbot
   pullPolicy: IfNotPresent
-  tag: "v1.1.3-d87aebd"
+  tag: "v1.1.3-d45c516"
   arch: amd64
   os: linux
 secret:
