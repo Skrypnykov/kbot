@@ -1,39 +1,69 @@
-/*
-Copyright © 2026 NAME HERE oskripnikov@gmail.com
-*/
 package cmd
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
-	"strings"
 	"time"
 
-	"github.com/spf13/cobra"
+	"https://github.com"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	telebot "gopkg.in/telebot.v3"
 )
 
 var (
-	// TeleToken bot
+	// Токен Telegram-бота
 	TeleToken = os.Getenv("TELE_TOKEN")
 )
 
-// kbotCmd represents the kbot command
+type logEntry struct {
+	Level   string `json:"level"`
+	Msg     string `json:"msg"`
+	Payload string `json:"payload"`
+	Text    string `json:"text"`
+	TraceID string `json:"traceID"`
+}
+
+func logWithTrace(level, msg, payload, text, traceID string) {
+	entry, _ := json.Marshal(logEntry{
+		Level:   level,
+		Msg:     msg,
+		Payload: payload,
+		Text:    text,
+		TraceID: traceID,
+	})
+	fmt.Println(string(entry))
+}
+
 var kbotCmd = &cobra.Command{
 	Use:     "kbot",
 	Aliases: []string{"start"},
-	Short:   "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+	Short:   "Запуск Telegram-бота kbot",
+	Long:    `Запускає Telegram-бота kbot з підтримкою метрик та трейсингу OpenTelemetry.`,
 
 	Run: func(cmd *cobra.Command, args []string) {
+		ctx := context.Background()
 
-		fmt.Printf("kbot %s started ", appVersion)
+		// Ініціалізація OpenTelemetry
+		shutdown, err := initOtel(ctx)
+		if err != nil {
+			log.Printf("Попередження: не вдалося ініціалізувати OpenTelemetry: %v", err)
+		} else {
+			defer shutdown(ctx)
+		}
+
+		meter := otel.Meter("kbot")
+		msgCounter, _ := meter.Int64Counter(
+			"kbot_messages_total",
+			metric.WithDescription("Загальна кількість оброблених повідомлень Telegram"),
+		)
+		tracer := otel.Tracer("kbot")
+
+		fmt.Printf("kbot %s started\n", appVersion)
 
 		kbot, err := telebot.NewBot(telebot.Settings{
 			URL:    "",
@@ -42,43 +72,44 @@ to quickly create a Cobra application.`,
 		})
 
 		if err != nil {
-			log.Fatalf("Please check TELE_TOKEN env variable. %s", err)
+			log.Fatalf("Перевірте змінну середовища TELE_TOKEN. %s", err)
 			return
 		}
 
 		kbot.Handle(telebot.OnText, func(m telebot.Context) error {
+			// Створюємо кореневий спан для вхідного повідомлення
+			spanCtx, span := tracer.Start(context.Background(), "handle_text_message")
+			defer span.End()
 
-			log.Print(m.Message().Payload, m.Text())
+			traceID := span.SpanContext().TraceID().String()
 			payload := m.Message().Payload
-			cleanVersion := strings.Split(appVersion, "-")[0]
+			text := m.Text()
+
+			span.SetAttributes(
+				attribute.String("telegram.text", text),
+				attribute.String("telegram.payload", payload),
+			)
+
+			// Збільшуємо лічильник метрик
+			msgCounter.Add(spanCtx, 1, metric.WithAttributes(attribute.String("payload", payload)))
+
+			// Логуємо у stdout у JSON-форматі з TraceID
+			logWithTrace("info", "received message", payload, text, traceID)
 
 			switch payload {
 			case "hello":
-    				err = m.Send(fmt.Sprintf("Hello I'm Kbot %s!", cleanVersion))
-			    case "version":
-				err = m.Send(fmt.Sprintf("Version: %s", cleanVersion))
-			    default:
-				err = m.Send(fmt.Sprintf("Hello I'm Kbot %s!", cleanVersion))
+				_, replySpan := tracer.Start(spanCtx, "send_hello_reply")
+				err = m.Send(fmt.Sprintf("Hello I'm Kbot %s! (TraceID: %s)", appVersion, traceID))
+				replySpan.End()
 			}
 
 			return err
 		})
 
 		kbot.Start()
-
 	},
 }
 
 func init() {
 	rootCmd.AddCommand(kbotCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// kbotCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// kbotCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 }
