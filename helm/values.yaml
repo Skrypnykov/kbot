@@ -2,10 +2,13 @@ replicaCount: 1
 image:
   repository: ghcr.io/skrypnykov/kbot
   pullPolicy: IfNotPresent
-  tag: "v1.1.6-e1cee8c"
+  tag: "v1.1.6-e1cee8c-linux"
   arch: amd64
   os: linux
 secret:
   name: kbot
   tokenKey: token
   tokenName: TELE_TOKEN
+env:
+  - name: METRICS_HOST
+    value: "otel-collector.monitoring.svc.cluster.local:4317"
