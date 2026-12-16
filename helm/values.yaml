@@ -1,8 +1,8 @@
 replicaCount: 1
 image:
-  repository: oskrypnykov/kbot
+  repository: ghcr.io/skrypnykov/kbot
   pullPolicy: IfNotPresent
-  tag: "v1.1.3-c480a43-linux"
+  tag: "v1.1.6-e1cee8c-linux"
   arch: amd64
   os: linux
 secret:
@@ -10,11 +10,5 @@ secret:
   tokenKey: token
   tokenName: TELE_TOKEN
 env:
-  - name: OTEL_SERVICE_NAME
-    value: "kbot"
-  - name: OTEL_EXPORTER_OTLP_ENDPOINT
-    value: "http://34.118.238.118:4317"
-  - name: OTEL_EXPORTER_OTLP_INSECURE
-    value: "true"
-  - name: OTEL_METRIC_EXPORT_INTERVAL
-    value: "15000"
+  - name: METRICS_HOST
+    value: "otel-collector.monitoring.svc.cluster.local:4317"
