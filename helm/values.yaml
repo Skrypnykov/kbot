@@ -13,7 +13,7 @@ env:
   - name: OTEL_SERVICE_NAME
     value: "kbot"
   - name: OTEL_EXPORTER_OTLP_ENDPOINT
-    value: "http://cluster.local"
+    value: "http://34.118.238.118:4317"
   - name: OTEL_EXPORTER_OTLP_INSECURE
     value: "true"
   - name: OTEL_METRIC_EXPORT_INTERVAL
