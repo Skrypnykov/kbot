@@ -9,3 +9,12 @@ secret:
   name: kbot
   tokenKey: token
   tokenName: TELE_TOKEN
+env:
+  - name: OTEL_SERVICE_NAME
+    value: "kbot"
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: "http://cluster.local"
+  - name: OTEL_EXPORTER_OTLP_INSECURE
+    value: "true"
+  - name: OTEL_METRIC_EXPORT_INTERVAL
+    value: "15000"
