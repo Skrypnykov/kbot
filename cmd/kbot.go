@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"https://github.com"
+	"github.com/spf13/cobra"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
